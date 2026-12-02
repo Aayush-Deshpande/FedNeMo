@@ -63,7 +63,7 @@ An earlier run scored 63% / macro-F1 0.61. The gains came from fixing real issue
 - **Weak:** allergy 0.55, drug reaction 0.63, **Common Cold 0.00** (confused with
   Pneumonia / Bronchial Asthma — genuinely overlapping symptom text)
 
-Full per-class metrics: [`results/eval_final.json`](results/eval_final.json).
+Full per-class metrics: [`evidence/eval_final.json`](evidence/eval_final.json) · full compressed audit bundle: [`evidence/audit_final_bundle.zip`](evidence/audit_final_bundle.zip).
 
 ## Honest notes
 
@@ -77,9 +77,10 @@ Full per-class metrics: [`results/eval_final.json`](results/eval_final.json).
 
 ## Reproduce
 
-```
+```bash
 pip install -r requirements.txt
+python -m fednemo.scripts.download_model
 python -m fednemo.scripts.run_training --tag final --rounds 4 --quant-bits 8 --max-seq-len 160
 python -m fednemo.scripts.run_eval --tag final --max-new-tokens 16
 ```
-(Requires the local Nemotron-Mini-4B checkpoint; see README.)
+(Downloads `nvidia/Nemotron-Mini-4B-Instruct` into `v1/models/Nemotron-Mini-4B-Instruct/`.)

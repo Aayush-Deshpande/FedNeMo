@@ -13,6 +13,8 @@ function Scroller() {
   return <motion.div className="scroller" style={{ scaleX: sp }} />;
 }
 
+import DemoSection from './components/DemoSection';
+
 /* ══════════════════════════════════════════
    NAV
 ══════════════════════════════════════════ */
@@ -25,6 +27,7 @@ function Nav() {
     { href: '#model', label: 'Model' },
     { href: '#privacy', label: 'Privacy Stack' },
     { href: '#results', label: 'Results' },
+    { href: '#demo', label: '⚡ Simulator' },
   ];
   return (
     <motion.nav className="nav"
@@ -112,7 +115,7 @@ function HeroSection() {
         </h1>
 
         <p className="t-large" style={{ margin: '0 auto 2.5rem', textAlign: 'center' }}>
-          A local, privacy-preserving federated fine-tuning system for large language models — trained entirely on your machine, with no servers, no cloud, and formal differential privacy guarantees.
+          A local, privacy-preserving federated fine-tuning system for large language models — trained entirely on your machine, with no federation server, no cloud orchestration, and layered privacy (FedRand A/B splitting, Laplace DP, and RDP budget tracking).
         </p>
 
         <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -153,8 +156,8 @@ function AbstractSection() {
           Our privacy stack combines <strong>FedRand split-adapter sharing</strong>,{' '}
           <strong>Laplace differential privacy</strong>, <strong>adaptive quantization</strong>, and{' '}
           <strong>trust-weighted aggregation</strong>. We achieve{' '}
-          <strong>87.5% accuracy</strong> and <strong>0.86 Macro-F1</strong> on 1,200 held-out
-          records across 24 disease classes, with <strong>0.0% unparseable outputs</strong>.
+          <strong>87.5% accuracy</strong> and <strong>0.862 Macro-F1</strong> on 192 stratified held-out
+          records (from 1,200 total) across 24 disease classes, with <strong>0.0% unparseable outputs</strong>.
         </p>
       </FadeUp>
       <FadeUp delay={0.4} style={{ marginTop: '2rem' }}>
@@ -175,56 +178,56 @@ function AbstractSection() {
 function CompareSection() {
   const comparisons = [
     {
-      metric: 'Compute & Project Scale',
-      bad:  { val: '~45 GB / Cloud HPC', sub: 'Standard federated LLM setups require up to ~45 GB memory across heavy cloud clusters with expensive compute infrastructure.' },
-      good: { val: '6GB / Zero Cloud Compute', sub: 'Runs 100% locally on consumer GPUs. Zero cloud compute resources required — 3-stage CPU offload + 4-bit NF4 body.' },
+      metric: 'Compute & Hardware Footprint',
+      bad:  { val: '40 GB+ / Cloud Cluster', sub: 'Standard federated LLM setups often require multi-GPU cloud instances or 40 GB+ A100 nodes.' },
+      good: { val: '6 GB GPU / $0 Cloud', sub: 'Runs 100% locally on a single RTX 4050 6 GB GPU via 4-bit NF4 body + CPU float32 embeddings.' },
     },
     {
-      metric: 'Reproducibility & Verification',
-      bad:  { val: 'Unverified / Closed', sub: 'Proprietary cloud pipelines, unverified paper benchmarks, and heavy hardware dependencies.' },
-      good: { val: '100% Code-Validated Repo', sub: 'Every claim in this paper is validated against the open codebase. Clone the repo and test on your machine!' },
+      metric: 'Reproducibility & Auditability',
+      bad:  { val: 'Opaque / Unlogged', sub: 'High-level summaries without layer-by-layer gradient and quantization verification.' },
+      good: { val: 'Full Per-Round Audit', sub: 'Every round records pre-DP, post-DP, post-quantization stats, RNG coin flips, and held-out confusion matrix.' },
     },
     {
       metric: 'Communication Cost',
-      bad:  { val: '32-bit FedAvg', sub: 'Full precision gradient transmission every round. Bandwidth-heavy. Scales poorly with model size and nodes.' },
-      good: { val: '4× – 16× Cheaper', sub: '8-bit quantization = 4× reduction. 2-bit = 16× reduction. Same model quality. Fraction of the bandwidth.' },
+      bad:  { val: '32-bit FedAvg (92.3 MB)', sub: 'Full-precision transmission of both A and B LoRA matrices every round.' },
+      good: { val: '8× – 32× Smaller', sub: 'FedRand (0.5×) + 8-bit quant = 87.5% savings (~8×: 11.5 MB). 2-bit quant = 96.9% savings (~32×: 2.9 MB).' },
     },
     {
-      metric: 'Gradient Privacy',
-      bad:  { val: 'Fully Exposed', sub: 'Standard FedAvg transmits full gradient updates. Mathematically invertible. Patient data can be reconstructed [Zhu et al. 2019].' },
-      good: { val: 'Structurally Safe', sub: 'FedRand shares only A or B per layer per round — never both. Inversion is impossible by design, before any noise is applied.' },
+      metric: 'Gradient Inversion Resistance',
+      bad:  { val: 'Fully Exposed (cos 1.0)', sub: 'Standard FedAvg transmits both A and B, allowing exact dW = B·A reconstruction.' },
+      good: { val: 'Underdetermined (cos ≈ 0.0002)', sub: 'FedRand shares only A or B per layer per round — never both simultaneously. Exact dW = B·A inversion is structurally underdetermined.' },
     },
     {
       metric: 'Poisoning Defence',
-      bad:  { val: 'None', sub: 'Standard federated averaging has no mechanism to detect or reject poisoned updates from malicious nodes.' },
-      good: { val: 'Trust × Entropy', sub: 'The base model acts as a trust agent scoring every update. Weighted aggregation silences bad actors without killing good nodes.' },
+      bad:  { val: 'Uniform FedAvg', sub: 'Standard federated averaging applies fixed sample-count weights without update-health checks.' },
+      good: { val: 'Trust × Entropy', sub: 'Deterministic health heuristic (+ optional base-model auditor) paired with label-entropy × volume weighting.' },
     },
     {
       metric: 'Hardware Requirement',
-      bad:  { val: 'Cloud / HPC', sub: 'Training a 4B LLM typically requires 40GB+ A100 GPUs or cloud inference APIs.' },
-      good: { val: '6GB GPU', sub: 'Custom 3-stage placement: 4-bit NF4 body on GPU, embeddings on CPU. Runs on a single consumer RTX GPU.' },
+      bad:  { val: 'Cloud / HPC', sub: 'Training a 4B LLM typically requires high-VRAM workstation or cloud GPUs.' },
+      good: { val: '6 GB Consumer GPU', sub: 'Split-device placement: 4-bit NF4 body + 4-bit lm_head on GPU, 256k-vocab embeddings on CPU.' },
     },
     {
-      metric: 'Privacy Budget',
-      bad:  { val: 'No Bound', sub: 'Standard FL provides no formal DP guarantee. Any number of rounds could leak arbitrary amounts of information.' },
-      good: { val: 'ε ≈ 16 (RDP)', sub: 'Rényi DP composition across 4 rounds yields a provable, tight upper bound on information leakage.' },
+      metric: 'Privacy Accounting',
+      bad:  { val: 'No Budget Tracking', sub: 'Standard FL provides no per-round differential privacy accounting.' },
+      good: { val: 'ε ≈ 16.0 (RDP, δ=1e-5)', sub: 'Analytical Laplace RDP composition across 4 rounds. Default relative mode is a heuristic; strict (ε,0)-DP uses --dp-mode absolute.' },
     },
     {
       metric: 'Unparseable Outputs',
-      bad:  { val: '~5 – 15%', sub: 'Standard LLM decoding on classification produces free-form text that frequently falls outside valid label space.' },
-      good: { val: '0.0%', sub: 'Constrained decoding mathematically restricts outputs to valid class tokens. Zero garbage predictions — ever.' },
+      bad:  { val: 'Free-Form Drift', sub: 'Unconstrained LLM decoding on classification can produce out-of-vocabulary labels.' },
+      good: { val: '0.0% (192/192)', sub: 'Deterministic label extraction + fuzzy label snapping maps every evaluated output to a valid disease class.' },
     },
   ];
 
   const winCards = [
-    { num: '~45GB', title: 'Scale Compressed to 6GB',   desc: 'Standard ~45GB cloud LLM setups scaled down to run on a single consumer GPU' },
-    { num: '0$',    title: 'Cloud Compute Required',   desc: 'Zero external cloud servers or compute resources needed. 100% local execution.' },
-    { num: '4×',    title: 'Communication Reduction',   desc: '8-bit quantized transmission vs standard 32-bit FedAvg baseline' },
-    { num: '16×',   title: 'Max Comm. Savings',         desc: '2-bit quantization mode — 16× fewer bytes transmitted per round' },
-    { num: '87.5%', title: 'Accuracy',                  desc: 'On held-out Symptom2Disease benchmark under full privacy constraints' },
-    { num: '0.86',  title: 'Macro-F1 Score',            desc: 'Across 24 disease classes with 0% unparseable outputs' },
-    { num: '0%',    title: 'Unparseable Outputs',       desc: 'Constrained decoding guarantees valid class predictions every time' },
-    { num: '100%',  title: 'Local Execution',           desc: 'Zero network calls during training. Your data never leaves your machine.' },
+    { num: '6 GB',  title: 'Consumer GPU Training',     desc: '4-bit NF4 transformer body + CPU float32 embeddings fit on a 6 GB laptop GPU' },
+    { num: '$0',    title: 'Cloud Training Cost',       desc: 'Zero external cloud servers during training; 100% single-process local Python' },
+    { num: '87.5%', title: 'Comm. Savings (8-bit)',     desc: '92.27 MB → 11.54 MB per node/round (~8× smaller) via FedRand + 8-bit quant' },
+    { num: '96.9%', title: 'Max Comm. Savings (2-bit)', desc: '92.27 MB → 2.89 MB per node/round (~32× smaller) in 2-bit mode' },
+    { num: '87.5%', title: 'Held-Out Accuracy',         desc: '168 / 192 stratified unseen test records across 24 disease classes' },
+    { num: '0.862', title: 'Macro-F1 Score',            desc: 'Measured across all 24 balanced Symptom2Disease classes' },
+    { num: '0.0%',  title: 'Unparseable Outputs',       desc: 'Deterministic parsing + fuzzy label snapping across all 192 test cases' },
+    { num: '100%',  title: 'Local Training',            desc: 'Zero network calls during training. Raw patient text never leaves the client.' },
   ];
 
   return (
@@ -244,23 +247,24 @@ function CompareSection() {
         <div className="g2" style={{ marginBottom: '2rem' }}>
           <FadeUp delay={0.1}>
             <motion.div className="win-banner" whileHover={{ scale: 1.02 }}>
-              <div className="win-banner-label">Communication Cost Reduction</div>
-              <div className="win-banner-num">16×</div>
+              <div className="win-banner-label">Communication Savings (8-bit / 2-bit)</div>
+              <div className="win-banner-num">87.5%</div>
               <div className="win-banner-desc">
-                FedNeMo's 2-bit adaptive quantization transmits 16× fewer bytes per round
-                compared to a standard 32-bit FedAvg baseline — with no meaningful accuracy
-                degradation. Even the conservative 8-bit mode delivers a <strong>4×</strong> reduction.
+                FedRand half-sharing plus 8-bit quantization reduces per-round traffic from{' '}
+                <strong>92.27 MB → 11.54 MB</strong> (~8× smaller) in the audited 87.5%-accuracy run.
+                Switching to 2-bit mode cuts traffic by <strong>96.9%</strong> (2.89 MB, ~32×).
               </div>
             </motion.div>
           </FadeUp>
           <FadeUp delay={0.2}>
             <motion.div className="win-banner" whileHover={{ scale: 1.02 }}>
-              <div className="win-banner-label">Gradient Privacy Guarantee</div>
-              <div className="win-banner-num">98.9%</div>
+              <div className="win-banner-label">GIA Reconstruction Cosine (vs 1.00 Unprotected)</div>
+              <div className="win-banner-num">0.0002</div>
               <div className="win-banner-desc">
-                Zero layers can be fully inverted in any round. FedRand's Bernoulli split
-                means an attacker observing the wire never sees both LoRA matrices for the
-                same layer simultaneously — a structural guarantee, independent of noise.
+                In <code style={{ fontFamily: 'var(--mono)' }}>eval/gia.py</code> across 48 LoRA layers of the
+                trained adapter, sharing only A or B per layer plus DP &amp; quantization makes exact{' '}
+                <code style={{ fontFamily: 'var(--mono)' }}>dW = B·A</code> reconstruction underdetermined
+                (relative error 157% vs 0% unprotected).
               </div>
             </motion.div>
           </FadeUp>
@@ -270,13 +274,15 @@ function CompareSection() {
         <FadeUp delay={0.25}>
           <motion.div className="repo-banner" whileHover={{ scale: 1.01 }}>
             <div className="eyebrow" style={{ justifyContent: 'center', marginBottom: '0.8rem' }}>
-              100% Legit & Code-Validated Project
+              Audited Artifacts &amp; Reproducible Codebase
             </div>
             <h3 style={{ fontSize: '1.75rem', color: '#fff', fontWeight: 800, marginBottom: '0.75rem' }}>
-              Total Project Size is ~45 GB — Clone the Repo to Benchmark Yourself!
+              ~8.4 GB Base Model (Hugging Face) — Clone &amp; Run Locally on 6 GB GPU
             </h3>
             <p style={{ color: '#aaa', fontSize: '1.05rem', maxWidth: '820px', margin: '0 auto 1.6rem', lineHeight: 1.65 }}>
-              Because the complete project footprint (including 4B model weights and multi-node federated environments) totals <strong>~45 GB</strong>, hosting an online browser demo is impossible. However, <strong>every claim made on this page is 100% legit and validated against the actual implemented project codebase</strong>. Clone the repository and run the federated pipeline locally!
+              Because <code style={{ fontFamily: 'var(--mono)' }}>Nemotron-Mini-4B-Instruct</code> (~8.4 GB safetensors)
+              requires a local CUDA GPU, this web showcase runs offline visualizations alongside the trained adapter
+              and archived audit logs. Clone the repo, pull the base weights via Hugging Face, and reproduce every check locally!
             </p>
             <a href="https://github.com/Aayush-Deshpande/FedNeMo" target="_blank" rel="noreferrer" className="btn-primary">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -377,9 +383,9 @@ function ProblemSection() {
               to reconstruct raw training data [Zhu et al., 2019].
             </p>
             <p className="t-body">
-              <strong>FedNeMo</strong> goes further: structural privacy via FedRand, formal DP bounds,
-              quantized communication, and poisoning-resistant aggregation — all without a single
-              server or cloud call during training.
+              <strong>FedNeMo</strong> layers structural privacy via FedRand, Laplace DP noise,
+              quantized communication, and trust-weighted aggregation — all inside a single local
+              Python process during training.
             </p>
           </FadeLeft>
 
@@ -387,9 +393,9 @@ function ProblemSection() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {[
                 { n: '01', t: 'No Data Centralization', d: 'Raw patient records never leave the local node. Zero network calls during training.' },
-                { n: '02', t: 'Structural Gradient Privacy', d: 'FedRand prevents gradient inversion by design — before any noise is applied.' },
-                { n: '03', t: 'Consumer Hardware', d: 'A 4B-parameter LLM pipeline runs entirely on a single 6GB GPU.' },
-                { n: '04', t: 'Formal Privacy Budget', d: 'RDP composition across 4 rounds yields ε_total ≈ 16 — a bounded, provable guarantee.' },
+                { n: '02', t: 'Structural Gradient Privacy', d: 'FedRand leaves dW = B·A algebraically underdetermined in each single-round transmission.' },
+                { n: '03', t: 'Consumer Hardware', d: 'A 4B-parameter QLoRA pipeline runs entirely on a single 6 GB GPU.' },
+                { n: '04', t: 'RDP Budget Accounting', d: 'Analytical RDP composition tracks ε_total ≈ 16.0 (δ=1e-5); relative DP keeps SNR sane.' },
               ].map(item => (
                 <motion.div key={item.n} className="panel" whileHover={{ x: 6 }}>
                   <div className="panel-title">
@@ -429,8 +435,8 @@ function DatasetSection() {
             {[
               { label: 'Symptom2Disease.csv', sub: 'full dataset', col: '#fff' },
               null,
-              { label: 'Stratified Holdout', sub: '~17% · never seen during training', col: '#76b900' },
-              { label: 'IID Partition × 5', sub: '~83% · equal splits per node', col: '#76b900' },
+              { label: 'Stratified Holdout', sub: '192 records (16%) · never seen by clients', col: '#76b900' },
+              { label: 'IID Partition × 5', sub: '1,008 records (84%) · balanced splits/node', col: '#76b900' },
             ].map((item, i) =>
               item === null
                 ? <span key={i} style={{ color: '#333', fontSize: '1.8rem' }}>→</span>
@@ -482,9 +488,9 @@ function ModelSection() {
           <div className="eyebrow">§ 3 — Model Architecture</div>
           <h2 className="t-h2">Nemotron-Mini-4B-Instruct</h2>
           <p className="t-body" style={{ marginBottom: '3rem' }}>
-            NVIDIA's 4-billion parameter instruction-tuned LLM, adapted via LoRA
-            (<span className="chip">r=16, α=32</span>) on all attention projection layers.
-            The base weights remain frozen. Only A and B matrices are trained.
+            NVIDIA's 4-billion parameter instruction-tuned LLM, adapted via QLoRA
+            (<span className="chip">r=16, α=32</span>) on attention and MLP projection layers
+            (<span className="chip">q/k/v/o/up/down_proj</span>). Base weights stay frozen; only A and B train.
           </p>
         </FadeUp>
 
@@ -492,7 +498,7 @@ function ModelSection() {
           {[
             { chip: 'GPU · 4-bit NF4', t: 'Transformer Body', d: 'The entire transformer body is quantized to 4-bit NF4 via bitsandbytes and placed on GPU. This is what makes a 4B model fit inside 6GB VRAM.' },
             { chip: 'CPU · embed_tokens', t: 'Embeddings on CPU', d: 'The 256k-vocab embedding matrix lives on CPU. A cross-device autograd bridge connects it seamlessly to the GPU body — no OOM errors.' },
-            { chip: 'CUDA · lm_head', t: 'LM Head on GPU', d: 'The LM Head stays on GPU at 4-bit precision. Manual forward: embed→body→lm_head. Constrained decoding ensures 0% unparseable outputs.' },
+            { chip: 'CUDA · lm_head', t: 'LM Head on GPU (Default)', d: 'By default lm_head runs in 4-bit on GPU (configurable to CPU for <2.4 GB VRAM). Label-masked loss + constrained parsing yields 0% unparseable outputs.' },
           ].map((item, i) => (
             <FadeUp key={item.t} delay={i * 0.15}>
               <motion.div className="panel" style={{ height: '100%' }} whileHover={{ scale: 1.03 }}>
@@ -526,19 +532,19 @@ function PrivacySection() {
     },
     {
       n: '02', t: 'FedRand Split-Adapter',
-      d: 'For each LoRA layer, Bernoulli(ρ=0.5) decides whether matrix A or B is transmitted. The other stays private locally across rounds. Since no attacker ever sees both halves simultaneously, gradient inversion is structurally impossible — this protection is independent of noise.',
+      d: 'For each LoRA layer, Bernoulli(ρ=0.5) decides whether matrix A or B is transmitted. The other stays private locally across rounds, keeping single-round dW = B·A reconstruction underdetermined.',
     },
     {
       n: '03', t: 'Laplace Differential Privacy',
-      d: 'Transmitted slices are noised. Relative mode (default): σ = noise_ratio × ‖Δ‖₁/dim — calibrated to update magnitude for stable SNR. Absolute mode: classical C/ε Laplace for strict (ε,0)-DP. RDP composition across 4 rounds gives ε_total ≈ 16.',
+      d: 'Transmitted slices receive Laplace noise. Relative mode (default): b = η · RMS(Δ) — signal-calibrated heuristic for stable SNR (not pure (ε,0)-DP). Absolute mode: C/ε for formal (ε,0)-DP. RDP accountant reports ε_total ≈ 16.0 (ε_round=4, 4 rounds, δ=1e-5).',
     },
     {
       n: '04', t: 'Adaptive Quantization',
-      d: 'Per-tensor affine quantization to QUANT_BITS ∈ {2, 8}. Scale and zero-point transmitted alongside. Versus 32-bit FedAvg: 8-bit achieves 4× communication reduction, 2-bit achieves 16× — all without losing model quality.',
+      d: 'Per-tensor affine quantization to QUANT_BITS ∈ {2, 8} with scale and zero-point. Combined with FedRand (0.5×) vs 32-bit FedAvg: 8-bit saves 87.5% (~8×) and 2-bit saves 96.9% (~32×).',
     },
     {
-      n: '05', t: 'Trust-Weighted Aggregation',
-      d: 'The base model (adapter off) scores each client\'s update trustworthiness from a text summary. Blended with a deterministic heuristic to prevent degenerate reads from zeroing legitimate nodes. Final: Δ_global = Σ(w_i · H(i) · Δ_i) / Σ(w_i · H(i)) where H(i) is entropy importance.',
+      n: '05', t: 'Trust × Entropy Aggregation',
+      d: 'Combines an update-health heuristic with optional base-model scoring (falling back cleanly to heuristic when unparseable — used in all 4 rounds of the final run). Weighted per slot: w_i = trust_i · ν_i.',
     },
   ];
 
@@ -659,7 +665,7 @@ function PrivacySection() {
                     Central Aggregator & Orchestrator
                   </div>
                   <div style={{ fontSize: '0.78rem', color: '#fff', fontWeight: 700 }}>
-                    Trust × Entropy Aggregation: <span style={{ color: '#bef264', fontFamily: 'var(--mono)', fontSize: '0.72rem' }}>w_i = α·TM(i) + (1−α)·H(i)</span>
+                    Trust × Entropy Aggregation: <span style={{ color: '#bef264', fontFamily: 'var(--mono)', fontSize: '0.72rem' }}>w_i = trust_i · ν_i</span>
                   </div>
                   <div style={{ fontSize: '0.64rem', color: '#aaa', marginTop: '0.2rem' }}>
                     Produces Global LoRA Adapter Update Δ_global
@@ -669,9 +675,9 @@ function PrivacySection() {
 
               <div className="formula">
                 Bernoulli(ρ=0.5) → share A|B per layer<br/>
-                σ = η · ‖Δ‖₁/dim  (Laplace noise)<br/>
+                b = η · RMS(Δ)  (Laplace scale, η=0.25)<br/>
                 Q(x) = round(x/s + z) at {`{2,8}`}-bit<br/>
-                w_i = α·TM(i) + (1-α)·Heuristic(i)
+                w_i = trust_i · ν_i  (trust × entropy importance)
               </div>
 
               <div className="panel">
@@ -756,7 +762,7 @@ function ResultsSection() {
           <div className="eyebrow" style={{ justifyContent: 'center' }}>§ 6 — Results</div>
           <h2 className="t-h2">Performance on Symptom2Disease</h2>
           <p className="t-body" style={{ margin: '0 auto 3.5rem' }}>
-            Evaluated on 1,200 held-out records across 24 disease classes —
+            Evaluated on 192 stratified held-out records (from 1,200 total) across 24 disease classes —
             never seen by any federated node during training.
           </p>
         </FadeUp>
@@ -786,8 +792,8 @@ function ResultsSection() {
               <div className="panel-title">Evaluation Configuration</div>
               <table className="tbl" style={{ marginTop: '.75rem' }}>
                 <tbody>
-                  {[['Dataset','Symptom2Disease'],['Holdout Records','1,200'],['Classes','24'],
-                    ['Nodes','5'],['Rounds','4'],['DP','On (Relative)'],['Quant','8-bit'],['LoRA r','16']].map(([k,v]) => (
+                  {[['Dataset','Symptom2Disease (1,200 total)'],['Holdout Records','192 (168 correct)'],['Classes','24'],
+                    ['Nodes','5'],['Rounds','4'],['DP','On (Relative, η=0.25)'],['Quant','8-bit'],['LoRA r / α','16 / 32']].map(([k,v]) => (
                     <tr key={k}><td>{k}</td><td style={{ color: '#76b900', fontFamily: 'var(--mono)', fontSize: '.75rem' }}>{v}</td></tr>
                   ))}
                 </tbody>
@@ -802,10 +808,10 @@ function ResultsSection() {
                 <thead><tr><th>Metric</th><th>Value</th></tr></thead>
                 <tbody>
                   <tr className="hl"><td>Accuracy</td><td style={{ fontFamily: 'var(--mono)', color: '#76b900' }}>87.5%</td></tr>
-                  <tr className="hl"><td>Macro-F1</td><td style={{ fontFamily: 'var(--mono)', color: '#76b900' }}>0.86</td></tr>
+                  <tr className="hl"><td>Macro-F1</td><td style={{ fontFamily: 'var(--mono)', color: '#76b900' }}>0.862</td></tr>
                   <tr><td>Unparseable Outputs</td><td style={{ fontFamily: 'var(--mono)', color: '#555' }}>0.0%</td></tr>
-                  <tr><td>Comm. vs FedAvg-32 (8-bit)</td><td style={{ fontFamily: 'var(--mono)', color: '#555' }}>4× reduction</td></tr>
-                  <tr><td>Comm. vs FedAvg-32 (2-bit)</td><td style={{ fontFamily: 'var(--mono)', color: '#555' }}>16× reduction</td></tr>
+                  <tr><td>Comm. vs FedAvg-32 (8-bit)</td><td style={{ fontFamily: 'var(--mono)', color: '#555' }}>87.5% saved (~8×)</td></tr>
+                  <tr><td>Comm. vs FedAvg-32 (2-bit)</td><td style={{ fontFamily: 'var(--mono)', color: '#555' }}>96.9% saved (~32×)</td></tr>
                 </tbody>
               </table>
             </div>
@@ -831,25 +837,26 @@ function ConclusionSection() {
           <p style={{ fontSize: '1.35rem', fontWeight: 300, lineHeight: 1.8, color: '#bbb',
             fontStyle: 'italic', margin: '0 auto 1.5rem', textAlign: 'center' }}>
             "FedNeMo demonstrates that a 4B-parameter LLM can be fine-tuned federally on
-            sensitive medical text — entirely locally, on a consumer GPU — while maintaining
-            formal privacy guarantees and competitive accuracy."
+            sensitive medical text — entirely locally, on a consumer 6 GB GPU — while layering
+            FedRand privacy, signal-relative DP, quantization, and full auditability."
           </p>
         </FadeUp>
         <FadeUp delay={0.35}>
           <p className="t-body" style={{ margin: '0 auto 3rem', textAlign: 'center' }}>
-            The layered defence-in-depth of FedRand, Laplace DP, quantized transmission, and
-            trust-weighted aggregation is deployable today — no servers, no cloud infrastructure.
+            The layered defence of FedRand, Laplace DP, quantized transmission, and
+            trust-weighted aggregation runs in one process — no federation servers, no cloud clusters.
           </p>
         </FadeUp>
 
         <FadeUp delay={0.4}>
           <div className="repo-banner" style={{ margin: '2.5rem 0' }}>
-            <div className="eyebrow" style={{ justifyContent: 'center', marginBottom: '0.6rem' }}>Open Source & 100% Legit Claims</div>
+            <div className="eyebrow" style={{ justifyContent: 'center', marginBottom: '0.6rem' }}>Open Source &amp; Audited Evidence</div>
             <h3 style={{ color: '#fff', fontSize: '1.6rem', fontWeight: 800, marginBottom: '0.6rem' }}>
-              Total Project Size ~45 GB — Clone & Benchmark Locally
+              ~8.4 GB Base Checkpoint + Committed 92.4 MB LoRA Adapter
             </h3>
             <p style={{ color: '#aaa', fontSize: '.95rem', marginBottom: '1.4rem', lineHeight: 1.6 }}>
-              Due to the ~45 GB total project size (full model weights & local nodes), an interactive online demo cannot be hosted here. All claims are legit and validated against the actual implemented project. Clone the repo and run it yourself!
+              Clone the repo, download the base checkpoint via the included Hugging Face helper, and verify
+              every metric against the committed adapter and audit archive.
             </p>
             <a href="https://github.com/Aayush-Deshpande/FedNeMo" target="_blank" rel="noreferrer" className="btn-primary">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -903,6 +910,9 @@ export default function App() {
         <InferenceSection />
         <ResultsSection />
         <ConclusionSection />
+        <section id="demo" style={{ paddingTop: '4rem' }}>
+          <DemoSection />
+        </section>
       </main>
     </>
   );

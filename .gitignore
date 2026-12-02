@@ -16,14 +16,15 @@ v1/artifacts/
 v1/data/*
 !v1/data/Symptom2Disease.csv
 
-# ---- Model weights: ignore all EXCEPT the final trained adapter (pushed) ----
+# ---- Model weights: ignore all EXCEPT the final trained adapter ----
 *.pt
 *.safetensors
 *.bin
 !v1/adapters/global_adapter_final.pt
 
-# ---- Legacy / not needed for execution ----
+# ---- Legacy / local workspace tooling ----
 .kiro/
+.agents/
 Papers/
 MDs/
 Original-docs/
@@ -35,8 +36,13 @@ FedNeMo_Structured/
 *.pdf
 *.zip
 *.tar.gz
+!v1/docs/evidence/viz/*.png
+!v1/docs/evidence/*.zip
+!v1/frontend/public/*.png
+!v1/frontend/src/assets/*.png
 scratch_*.py
 v1/scratch_*.py
 
-# Local model checkpoint (~16GB) - never commit; user places it here manually
+# Local model checkpoints (~8.4GB+ safetensors) - never commit; use download_model.py
+v1/models/
 v1/Nemotron-Mini-4B-Instruct/

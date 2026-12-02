@@ -3,8 +3,9 @@ with composition across federated rounds and conversion to (epsilon_total, delta
 
 Why analytical (not Google dp-accounting): the Laplace RDP has a closed form
 (Mironov, 2017), so we avoid a heavy external dependency and remain fully local.
-The implementation is validated against the design-doc reference point
-(eps_round=1.0, T=100, delta=1e-5 -> eps_total ~= 14.x vs naive 100).
+For example, at eps_round=1.0, T=100, delta=1e-5, analytical Laplace RDP yields
+eps_total ~= 72.40 vs naive sequential composition 100.0 (and at eps_round=0.1,
+T=100, delta=1e-5 -> eps_total ~= 2.74 vs naive 10.0).
 
 Per-round mechanism: each released (shared) LoRA matrix is clipped to sensitivity
 C and perturbed with per-coordinate Laplace(C/eps_round), giving eps_round-DP per

@@ -51,8 +51,8 @@ def _quantized_bytes(numel: int, bits: int) -> float:
     return (numel * bits) / 8.0 + _META_BYTES
 
 
-def account_from_adapter(adapter_path: Path, bits: int = 2) -> CommReport:
-    state = torch.load(adapter_path, map_location="cpu")
+def account_from_adapter(adapter_path: Path, bits: int = 8) -> CommReport:
+    state = torch.load(adapter_path, map_location="cpu", weights_only=True)
 
     layers: Dict[str, Dict[str, int]] = {}
     for name, tensor in state.items():
@@ -88,10 +88,11 @@ def account_from_adapter(adapter_path: Path, bits: int = 2) -> CommReport:
 
 
 def format_comm_report(r: CommReport) -> str:
+    bits = int(r.detail.get("bits", 8))
     return (
         f"=== Communication cost (per client, per round) ===\n"
         f"LoRA layers: {r.num_layers}\n"
         f"FedAvg baseline (both matrices, fp32): {r.fedavg_bytes/1e6:.3f} MB\n"
-        f"FedNeMo (FedRand half + 2-bit + meta): {r.fedrand_expected_bytes/1e6:.3f} MB\n"
+        f"FedNeMo (FedRand half + {bits}-bit + meta): {r.fedrand_expected_bytes/1e6:.3f} MB\n"
         f"Communication savings: {r.savings_pct:.1f}%"
     )

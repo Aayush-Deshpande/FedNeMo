@@ -28,22 +28,57 @@ V1_DIR = Path(__file__).resolve().parent.parent
 DATASETS_DIR = V1_DIR / "data"          # dataset(s)
 DOCS_DIR = V1_DIR / "docs"              # generated reports / results
 
-# Local Nemotron checkpoint. Defaults to a folder inside the project
-# (v1/Nemotron-Mini-4B-Instruct/) which is NOT committed (~16GB); place the
-# downloaded checkpoint there, or override with the FEDNEMO_MODEL_PATH env var.
-MODEL_PATH = os.environ.get("FEDNEMO_MODEL_PATH", str(V1_DIR / "Nemotron-Mini-4B-Instruct"))
+# Local Nemotron checkpoint. Checks FEDNEMO_MODEL_PATH first, then
+# v1/models/Nemotron-Mini-4B-Instruct/ (preferred), then legacy
+# v1/Nemotron-Mini-4B-Instruct/ (~8.4GB safetensors, gitignored).
+def _resolve_model_path() -> str:
+    env_path = os.environ.get("FEDNEMO_MODEL_PATH")
+    if env_path:
+        return env_path
+    models_dir_path = V1_DIR / "models" / "Nemotron-Mini-4B-Instruct"
+    legacy_path = V1_DIR / "Nemotron-Mini-4B-Instruct"
+    if models_dir_path.exists() or not legacy_path.exists():
+        return str(models_dir_path)
+    return str(legacy_path)
+
+
+MODEL_PATH = _resolve_model_path()
 
 # Generated run outputs (audit trail, eval, holdout, training reports).
 ARTIFACTS_DIR = V1_DIR / "artifacts"
 # Trained global adapter(s).
 ADAPTERS_DIR = V1_DIR / "adapters"
 
+
+def resolve_adapter_path(tag: str = "", explicit_path: "Path | None" = None) -> Path:
+    """Locate a saved global adapter across adapters/, artifacts/, or a .zip archive."""
+    if explicit_path is not None:
+        return Path(explicit_path)
+    suffix = f"_{tag}" if tag else ""
+    filename = f"global_adapter{suffix}.pt"
+    candidates = [ADAPTERS_DIR / filename, ARTIFACTS_DIR / filename]
+    for cand in candidates:
+        if cand.exists():
+            return cand
+    for base_dir in (ADAPTERS_DIR, ARTIFACTS_DIR):
+        zpath = base_dir / f"global_adapter{suffix}.zip"
+        if zpath.exists():
+            import zipfile
+            with zipfile.ZipFile(zpath, "r") as zf:
+                pt_names = [n for n in zf.namelist() if n.endswith(".pt")]
+                if pt_names:
+                    target = base_dir / filename
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(pt_names[0]) as src, open(target, "wb") as dst:
+                        dst.write(src.read())
+                    return target
+    return candidates[0]
+
 # --------------------------------------------------------------------------- #
 # Federation
 # --------------------------------------------------------------------------- #
 NUM_CLIENTS = 5
-NUM_ROUNDS = 3
-DIRICHLET_ALPHA = 0.4          # in [0.3, 0.5] per spec -> strong non-IID skew
+NUM_ROUNDS = 4
 MIN_RECORDS_PER_CLIENT = 40    # every shard must be large enough to fine-tune
 SEED = 42
 
@@ -56,7 +91,7 @@ LOCAL_BATCH_SIZE = 1          # forward batch (manual split uses 1)
 GRAD_ACCUM_STEPS = 4          # accumulate grads over N records -> effective batch=N
 SHUFFLE_EACH_ROUND = True     # shuffle each node's records every round (coverage)
 LEARNING_RATE = 1e-4
-MAX_SEQ_LEN = 256
+MAX_SEQ_LEN = 160
 # Class-weighted loss: scale each sample's loss by inverse global class frequency
 # (helps minority classes: PTB-XL NORM 9257 vs HYP 1309). Off by default so a
 # baseline can be measured before/after (see gap-analysis item 8).
@@ -102,9 +137,9 @@ DP_CLIP_MULT = 4.0             # relative mode: clip per-element to +/- 4 x RMS
 DP_DISTRIBUTED = True
 
 # --------------------------------------------------------------------------- #
-# Adaptive quantization (fixed 2-bit width, adaptive per-tensor scale/zero-point)
+# Adaptive quantization (fixed 2-bit or 8-bit width, adaptive per-tensor scale/zero-point)
 # --------------------------------------------------------------------------- #
-QUANT_BITS = 2
+QUANT_BITS = 8
 
 # --------------------------------------------------------------------------- #
 # Device placement / VRAM budget
@@ -130,7 +165,6 @@ class FedNeMoConfig:
     """Runtime config bundle (importable snapshot of the constants above)."""
     num_clients: int = NUM_CLIENTS
     num_rounds: int = NUM_ROUNDS
-    dirichlet_alpha: float = DIRICHLET_ALPHA
     min_records_per_client: int = MIN_RECORDS_PER_CLIENT
     seed: int = SEED
 

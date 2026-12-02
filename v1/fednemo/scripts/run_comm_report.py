@@ -8,18 +8,18 @@ import argparse
 import json
 from pathlib import Path
 
-from ..config import ARTIFACTS_DIR, CONFIG
+from ..config import ARTIFACTS_DIR, CONFIG, resolve_adapter_path
 from ..eval.comm_accounting import account_from_adapter, format_comm_report
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="FedNeMo communication accounting")
-    ap.add_argument("--tag", default="", help="artifact tag used at training time")
+    ap.add_argument("--tag", default="final", help="artifact tag used at training time")
     ap.add_argument("--bits", type=int, default=CONFIG.quant_bits)
     args = ap.parse_args()
 
     suffix = f"_{args.tag}" if args.tag else ""
-    adapter_path = ARTIFACTS_DIR / f"global_adapter{suffix}.pt"
+    adapter_path = resolve_adapter_path(tag=args.tag)
     if not adapter_path.exists():
         raise SystemExit(f"Adapter not found: {adapter_path}")
 

@@ -21,7 +21,7 @@ from typing import Dict, List, Optional
 
 import torch
 
-from ..config import ARTIFACTS_DIR, CONFIG
+from ..config import ADAPTERS_DIR, ARTIFACTS_DIR, CONFIG
 from ..audit import RunAudit
 from ..model.nemotron_local import LoadedModel, load_nemotron
 from .aggregator import aggregate, entropy_importance
@@ -105,8 +105,12 @@ def run_training(
             "num_rounds": CONFIG.num_rounds,
             "local_max_steps": CONFIG.local_max_steps,
             "local_epochs": CONFIG.local_epochs,
+            "grad_accum_steps": CONFIG.grad_accum_steps,
             "max_seq_len": CONFIG.max_seq_len,
             "lora_rank": CONFIG.lora_rank,
+            "lora_alpha": CONFIG.lora_alpha,
+            "dp_mode": CONFIG.dp_mode,
+            "dp_noise_ratio": CONFIG.dp_noise_ratio,
             "dp_epsilon": CONFIG.dp_epsilon,
             "dp_clip_norm": CONFIG.dp_clip_norm,
             "quant_bits": CONFIG.quant_bits,
@@ -299,12 +303,13 @@ def run_training(
 
     # ---- persist final global adapter ----
     tag = f"_{artifact_tag}" if artifact_tag else ""
-    out_path = ARTIFACTS_DIR / f"global_adapter{tag}.pt"
+    out_path = ADAPTERS_DIR / f"global_adapter{tag}.pt"
     _save_adapter_state(global_state, out_path)
     load_adapter_state(lm.model, global_state)  # leave model holding the global adapter
     report["adapter_path"] = str(out_path)
     logger.info("Saved global adapter -> %s", out_path)
 
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
     with open(ARTIFACTS_DIR / f"training_report{tag}.json", "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
 

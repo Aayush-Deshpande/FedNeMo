@@ -22,6 +22,8 @@ from ..federated.client import ClientNode
 from ..federated.orchestrator import run_training
 from ..model.serialization import set_label_space
 
+logger = logging.getLogger("fednemo.run_training")
+
 
 def _setup_logging(verbose: bool) -> None:
     logging.basicConfig(
@@ -96,6 +98,7 @@ def main() -> None:
     train_records = [records[i] for i in train_idx]
     holdout_records = [records[i] for i in holdout_idx]
 
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
     save_records(holdout_records, ARTIFACTS_DIR / f"holdout_{args.tag}.json")
 
     # 2) IID (equal, balanced) partition across nodes
@@ -116,8 +119,6 @@ def main() -> None:
     if not args.no_audit:
         print(f"Per-node report: {ARTIFACTS_DIR / ('audit_' + args.tag)}")
 
-
-logger = logging.getLogger("fednemo.run_training")
 
 if __name__ == "__main__":
     main()

@@ -13,7 +13,7 @@ from typing import List, Optional, Tuple
 
 import torch
 
-from ..config import ARTIFACTS_DIR
+from ..config import ARTIFACTS_DIR, resolve_adapter_path
 from ..data.record import ClinicalRecord
 from ..data.record_io import load_records
 from ..model.nemotron_local import LoadedModel, generate, load_nemotron
@@ -28,7 +28,7 @@ def _load_adapter(lm: LoadedModel, adapter_path: Path) -> bool:
         logger.warning("Adapter not found: %s (evaluating base+fresh LoRA)", adapter_path)
         return False
     from ..federated.fedrand import load_adapter_state
-    state = torch.load(adapter_path, map_location="cpu")
+    state = torch.load(adapter_path, map_location="cpu", weights_only=True)
     load_adapter_state(lm.model, state)
     logger.info("Loaded adapter: %s", adapter_path)
     return True
@@ -87,12 +87,12 @@ def run_eval(
     max_new_tokens: int = 24,
 ) -> EvalMetrics:
     holdout_path = holdout_path or (ARTIFACTS_DIR / f"holdout_{tag}.json")
-    adapter_path = adapter_path or (ARTIFACTS_DIR / f"global_adapter_{tag}.pt")
+    adapter_path = resolve_adapter_path(tag=tag, explicit_path=adapter_path)
 
     # auto-detect the LoRA rank from the saved adapter so the model is built to match
     if adapter_path.exists():
         from ..config import CONFIG
-        _state = torch.load(adapter_path, map_location="cpu")
+        _state = torch.load(adapter_path, map_location="cpu", weights_only=True)
         for _k, _v in _state.items():
             if _k.endswith("lora_A.default.weight"):
                 CONFIG.lora_rank = int(_v.shape[0])
